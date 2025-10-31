@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AG Toys — تتبع الطلب</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&family=Baloo+2:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#FFF9F2;
+      --card:#ffffff;
+      --muted:#7b5d4b;
+      --accent-1:#FF8C4A;
+      --accent-3:#2DB3A8;
+      --shadow:0 10px 30px rgba(66,44,32,0.07);
+      font-family:"Cairo",system-ui;
+    }
+    body{margin:0;background:var(--bg);color:#422C20}
+    .container{max-width:700px;margin:30px auto;padding:18px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px;
+      padding:12px;background:linear-gradient(90deg,var(--accent-1),#FFB27A);
+      border-radius:14px;color:white;box-shadow:var(--shadow)}
+    .brand{display:flex;align-items:center;gap:12px}
+    .brand img{width:64px;height:64px;border-radius:12px;object-fit:cover}
+    .brand h1{font-family:'Baloo 2',cursive;margin:0;font-size:20px}
+    .card{background:var(--card);padding:20px;border-radius:12px;box-shadow:var(--shadow);margin-top:20px}
+    .muted{color:var(--muted);font-size:13px}
+    .btn{padding:10px 15px;border-radius:10px;border:0;cursor:pointer;font-weight:700;transition:0.2s}
+    .btn-primary{background:var(--accent-3);color:#fff}
+    .btn-secondary{background:var(--accent-1);color:#fff}
+    .status-box{padding:10px;border-radius:8px;margin-top:10px;font-weight:600}
+    .status-wait{background:#fff3cd;color:#856404}
+    .status-sent{background:#d1ecf1;color:#0c5460}
+    .status-done{background:#d4edda;color:#155724}
+    .info-row{display:flex;gap:12px;flex-wrap:wrap}
+    .small-muted{color:#666;font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <img src="logo.png" alt="Logo">
+        <div>
+          <h1>AG Toys</h1>
+          <div style="font-size:13px">تتبع آخر طلب</div>
+        </div>
+      </div>
+      <a href="index.html" class="btn btn-secondary">العودة للمتجر</a>
+      <button id="logoutBtn" class="btn btn-secondary">تسجيل خروج</button>
+    </header>
+
+    <section class="card" id="orderSection">
+      <h2>📦 تفاصيل الطلب</h2>
+      <div id="orderContent" class="muted">جاري التحميل...</div>
+    </section>
+  </div>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDpTgBzuqLAYMLdB5LGtoJnuhBIrGieCfI",
+      authDomain: "agtoys-cbdba.firebaseapp.com",
+      projectId: "agtoys-cbdba",
+      storageBucket: "agtoys-cbdba.appspot.com",
+      messagingSenderId: "615365731596",
+      appId: "1:615365731596:web:ac1ffcbb535b962e935529"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const logoutBtn = document.getElementById("logoutBtn");
+    const orderContent = document.getElementById("orderContent");
+
+    logoutBtn.onclick = () => {
+      // محاولة تسجيل خروج firebase (إن وُجد) + مسح أي إيميل محلي ثم إعادة التوجيه للصفحة الرئيسية
+      auth.signOut().catch(()=>{/* ignore */}).finally(()=>{
+        try { localStorage.removeItem('cartUserEmail'); } catch(e){}
+        window.location.href = 'index.html';
+      });
+    };
+
+    // Helper: استخراج وقت createdAt موثوق (يدعم Firestore Timestamp أو ISO string)
+    function createdAtToMillis(createdAt) {
+      if (!createdAt) return 0;
+      // Firestore Timestamp object
+      if (typeof createdAt === 'object' && typeof createdAt.toDate === 'function') {
+        return createdAt.toDate().getTime();
+      }
+      // string e.g. "2025-10-22T16:04:20.925Z"
+      if (typeof createdAt === 'string') {
+        const t = Date.parse(createdAt);
+        return isNaN(t) ? 0 : t;
+      }
+      // number
+      if (typeof createdAt === 'number') return createdAt;
+      return 0;
+    }
+
+    // الحصول على البريد: أولاً من Firebase Auth، إذا لم يوجد / لم تستخدمه، نحاول من localStorage
+    async function resolveUserEmail() {
+      const user = auth.currentUser;
+      if (user && user.email) return user.email;
+      // fallback: محاولة قراءة مفتاح محلي شائع (كما استخدمناه في صفحات سابقة)
+      try {
+        const stored = localStorage.getItem('cartUserEmail') || localStorage.getItem('userEmail') || null;
+        if (stored) return stored;
+      } catch (e) {
+        console.warn('cannot read localStorage', e);
+      }
+      return null;
+    }
+
+    // جلب أحدث طلب للمستخدم (بدون استخدام orderBy على createdAt لمرونة أنواع الحقل)
+    async function loadLatestOrderByEmail(email) {
+      if (!email) return null;
+      try {
+        const snap = await db.collection('orders').where('userEmail','==',email).get();
+        if (snap.empty) return null;
+        // حوّل إلى مصفوفة و افرز محلياً حسب createdAt (يدعم Timestamp و ISO-string)
+        const docs = snap.docs.slice();
+        docs.sort((a,b) => {
+          const ta = createdAtToMillis(a.data().createdAt);
+          const tb = createdAtToMillis(b.data().createdAt);
+          return tb - ta; // ترتيب تنازلي -> أحدث أولاً
+        });
+        return { doc: docs[0], data: docs[0].data() };
+      } catch (err) {
+        console.error('loadLatestOrderByEmail error', err);
+        throw err;
+      }
+    }
+
+    // العرض و التحكم
+    async function showLatestOrder() {
+      orderContent.innerHTML = '<div class="small-muted">جاري التحميل...</div>';
+      try {
+        // حاول الحصول على email عبر الـ auth أو الـ localStorage
+        let email = await resolveUserEmail();
+
+        // إذا لم نعد البريد من أي مكان نطلبه من المستخدم (خيار لطيف)
+        if (!email) {
+          // لا نسحب مستخدم / نعيد توجيه على الفور — نسأل المستخدم لإدخال البريد (منخفض الإصرار)
+          email = prompt('أدخل بريدك الإلكتروني لعرض آخر طلب (إذا كان لديك):');
+          if (!email) {
+            orderContent.innerHTML = '<div class="small-muted">لا يمكن تحديد بريد المستخدم لعرض الطلب.</div>';
+            return;
+          }
+        }
+
+        const latest = await loadLatestOrderByEmail(email);
+        if (!latest) {
+          orderContent.innerHTML = `<p>لا توجد طلبات مرتبطة بالبريد: <strong>${email}</strong></p>`;
+          return;
+        }
+
+        const doc = latest.doc;
+        const order = latest.data;
+        const id = doc.id;
+
+        // عرض البيانات (مع الحماية من الحقول الناقصة)
+        const dateVal = order.createdAt && createdAtToMillis(order.createdAt)
+          ? new Date(createdAtToMillis(order.createdAt)).toLocaleString('ar-EG')
+          : '—';
+
+        // Determine status class
+        let statusClass = "status-wait";
+        if (order.status === "تم الإرسال") statusClass = "status-sent";
+        else if (order.status === "تم الاستلام") statusClass = "status-done";
+
+        // بنية HTML
+        let html = `
+          <div class="info-row">
+            <div><strong>رقم الطلب:</strong> ${id}</div>
+            <div class="small-muted"><strong>البريد:</strong> ${order.userEmail || email}</div>
+          </div>
+
+          <div style="margin-top:8px"><strong>التاريخ:</strong> ${dateVal}</div>
+          <div style="margin-top:8px"><strong>الإجمالي:</strong> ${(order.total !== undefined && order.total !== null) ? Number(order.total).toFixed(2) + ' ج.م' : '—'}</div>
+
+          <div class="status-box ${statusClass}">
+            🔹 الحالة الحالية: ${order.status || '—'}
+          </div>
+
+          <ul style="margin-top:10px;padding-right:20px">
+            ${(order.items || []).map(i=>`<li>${(i.title_ar||'منتج')} × ${i.qty || 1} (${(i.price !== undefined ? i.price : 0)} ج.م)</li>`).join('')}
+          </ul>
+        `;
+
+        // تفاعلات بناءً على الحالة
+        if (order.status === "قيد التنفيذ") {
+          html += `<p style="margin-top:10px;color:#777;">⏳ الطلب قيد التنفيذ، سيتم إشعارك عند الإرسال.</p>`;
+        } else if (order.status === "تم الإرسال") {
+          html += `
+            <div style="margin-top:15px">
+              <button id="confirmBtn" class="btn btn-primary">✅ تم الاستلام</button>
+              <a href="invoice.html?id=${id}" style="margin-left:8px;text-decoration:none;">
+                <button class="btn btn-secondary">🧾 عرض الفاتورة</button>
+              </a>
+            </div>
+          `;
+        } else if (order.status === "تم الاستلام") {
+          const receivedAt = order.receivedAt ? (new Date(order.receivedAt).toLocaleString('ar-EG')) : '—';
+          html += `<p style="color:#2DB3A8;font-weight:bold;margin-top:10px;">✅ تم تأكيد استلام الطلب في ${receivedAt}</p>`;
+          html += `<div style="margin-top:8px"><a href="invoice.html?id=${id}" style="text-decoration:none;"><button class="btn btn-secondary">🧾 عرض الفاتورة</button></a></div>`;
+        } else {
+          // حالة غير متوقعة - نعرض إمكانية فتح الفاتورة
+          html += `<div style="margin-top:12px"><a href="invoice.html?id=${id}" style="text-decoration:none;"><button class="btn btn-secondary">🧾 عرض الفاتورة</button></a></div>`;
+        }
+
+        orderContent.innerHTML = html;
+
+        // attach handler if confirm button exists
+        const confirmBtn = document.getElementById('confirmBtn');
+        if (confirmBtn) {
+          confirmBtn.addEventListener('click', async () => {
+            if (!confirm('هل تأكدت من استلام الطلب؟')) return;
+            try {
+              const nowIso = new Date().toISOString();
+              await db.collection('orders').doc(id).update({
+                status: 'تم الاستلام',
+                receivedAt: nowIso
+              });
+              alert('تم تأكيد استلام الطلب ✅');
+              // إعادة تحميل العرض لعرض الحالة المحدثة
+              showLatestOrder();
+            } catch (err) {
+              console.error('confirm receive error', err);
+              alert('حدث خطأ أثناء تأكيد الاستلام. حاول مرة أخرى.');
+            }
+          });
+        }
+
+      } catch (err) {
+        console.error('showLatestOrder error', err);
+        orderContent.innerHTML = `<p style="color:red;">حدث خطأ أثناء جلب الطلب. تحقق من اتصال الإنترنت أو إعدادات Firestore.</p>`;
+      }
+    }
+
+    // بدء التشغيل: نتابع حالة auth ثم نعرض آخر طلب (إذا كان مسجل دخول)
+    auth.onAuthStateChanged(async user => {
+      // نريد أن نحاول إظهار آخر طلب سواء كان المستخدم مسجلاً عبر firebase أو عبر localStorage (fallback).
+      // لذلك لا نعيد توجيه مباشرة إلى index — بدلاً من ذلك نترك showLatestOrder تدير ما يلزم.
+      try {
+        // small delay to allow auth.currentUser to be stable
+        setTimeout(showLatestOrder, 50);
+      } catch (e) {
+        console.error(e);
+        showLatestOrder();
+      }
+    });
+
+    // also call once in case auth state already ready
+    setTimeout(() => {
+      if (auth.currentUser || localStorage.getItem('cartUserEmail')) {
+        showLatestOrder();
+      }
+    }, 100);
+  </script>
+</body>
+</html>

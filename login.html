@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AG Toys — دخول الإدمن</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&family=Baloo+2:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:#FFF9F2;
+      --card:#ffffff;
+      --accent-1:#FF8C4A;
+      --accent-3:#2DB3A8;
+      --text:#422C20;
+      --shadow:0 10px 30px rgba(66,44,32,0.08);
+      font-family:"Cairo", system-ui;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    .login-card {
+      background: var(--card);
+      box-shadow: var(--shadow);
+      border-radius: 16px;
+      padding: 30px;
+      width: 340px;
+      text-align: center;
+      position: relative;
+    }
+    .login-card img {
+      width: 80px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-family: 'Baloo 2', cursive;
+      font-size: 22px;
+      margin: 5px 0 20px;
+      color: var(--accent-1);
+    }
+    input {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 10px;
+      border: 1px solid #ddd;
+      font-size: 14px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn-primary { background: var(--accent-3); color: #fff; }
+    .btn-primary:hover { background: #26a197; }
+    .btn-secondary {
+      background: var(--accent-1);
+      color: #fff;
+      margin-top: 10px;
+    }
+    .btn-secondary:hover { background: #e97a36; }
+    .error { color: red; margin-top: 10px; font-size: 13px; }
+    .lang-toggle {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--accent-3);
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="lang-toggle" id="toggleLang">English</div>
+    <img src="logo.png" alt="Logo">
+    <h1 id="title">دخول الإدمن</h1>
+
+    <input type="email" id="email" placeholder="البريد الإلكتروني">
+    <input type="password" id="password" placeholder="كلمة المرور">
+    <button id="loginBtn" class="btn-primary">تسجيل الدخول</button>
+    <button id="resetBtn" class="btn-secondary">إعادة تعيين كلمة المرور</button>
+
+    <p id="error" class="error"></p>
+  </div>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <script>
+    // إعداد Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyDpTgBzuqLAYMLdB5LGtoJnuhBIrGieCfI",
+      authDomain: "agtoys-cbdba.firebaseapp.com",
+      projectId: "agtoys-cbdba",
+      storageBucket: "agtoys-cbdba.appspot.com",
+      messagingSenderId: "615365731596",
+      appId: "1:615365731596:web:ac1ffcbb535b962e935529"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const emailInput = document.getElementById("email");
+    const passInput = document.getElementById("password");
+    const errorText = document.getElementById("error");
+    const toggleLang = document.getElementById("toggleLang");
+    const title = document.getElementById("title");
+    const loginBtn = document.getElementById("loginBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    // ------------------ اللغة -------------------
+    let lang = localStorage.getItem("lang") || "ar";
+    setLang(lang);
+
+    toggleLang.onclick = () => {
+      lang = lang === "ar" ? "en" : "ar";
+      localStorage.setItem("lang", lang);
+      setLang(lang);
+    };
+
+    function setLang(l) {
+      document.dir = l === "ar" ? "rtl" : "ltr";
+      toggleLang.textContent = l === "ar" ? "English" : "العربية";
+      title.textContent = l === "ar" ? "دخول الإدمن" : "Admin Login";
+      emailInput.placeholder = l === "ar" ? "البريد الإلكتروني" : "Email";
+      passInput.placeholder = l === "ar" ? "كلمة المرور" : "Password";
+      loginBtn.textContent = l === "ar" ? "تسجيل الدخول" : "Login";
+      resetBtn.textContent = l === "ar" ? "إعادة تعيين كلمة المرور" : "Reset Password";
+    }
+
+    // ------------------ تسجيل الدخول -------------------
+    document.getElementById("loginBtn").onclick = async () => {
+      const email = emailInput.value.trim();
+      const password = passInput.value.trim();
+      errorText.textContent = "";
+
+      if (!email || !password) {
+        errorText.textContent = lang === "ar" ? "الرجاء إدخال البريد وكلمة المرور." : "Please enter email and password.";
+        return;
+      }
+
+      try {
+        const userCred = await auth.signInWithEmailAndPassword(email, password);
+        const user = userCred.user;
+
+        if (email === "agtoys8@gmail.com") {
+          window.location.href = "super_Admin.html";
+          return;
+        }
+
+        const adminDoc = await db.collection("admins").doc(email).get();
+        if (adminDoc.exists) {
+          window.location.href = "admin.html";
+        } else {
+          errorText.textContent = lang === "ar" ? "❌ لا تملك صلاحية الدخول." : "❌ You do not have admin access.";
+          auth.signOut();
+        }
+
+      } catch (error) {
+        console.error(error);
+        errorText.textContent = lang === "ar" 
+          ? "❌ البريد أو كلمة المرور غير صحيحة."
+          : "❌ Incorrect email or password.";
+      }
+    };
+
+    // ------------------ إعادة تعيين كلمة المرور -------------------
+    document.getElementById("resetBtn").onclick = async () => {
+      const email = emailInput.value.trim();
+      if (!email) {
+        errorText.textContent = lang === "ar" ? "من فضلك أدخل البريد لإرسال رابط التعيين." : "Please enter your email first.";
+        return;
+      }
+
+      try {
+        await auth.sendPasswordResetEmail(email);
+        alert(lang === "ar" ? "تم إرسال رابط إعادة التعيين إلى بريدك الإلكتروني." : "Password reset link sent to your email.");
+      } catch (error) {
+        console.error(error);
+        errorText.textContent = lang === "ar"
+          ? "حدث خطأ أثناء إرسال الرابط."
+          : "An error occurred while sending the reset link.";
+      }
+    };
+  </script>
+</body>
+</html>

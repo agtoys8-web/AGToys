@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>لوحة تحكم AG Toys — العروض والمنتجات</title>
+
+  <!-- خطوط -->
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&family=Baloo+2:wght@700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg:#FFF9F2;
+      --card:#ffffff;
+      --muted:#7b5d4b;
+      --accent-1:#FF8C4A;
+      --accent-2:#FFD66D;
+      --accent-3:#2DB3A8;
+      --accent-4:#FF7A9A;
+      --shadow:0 10px 30px rgba(66,44,32,0.07);
+      --radius:16px;
+      font-family:"Cairo", system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:var(--bg);color:#422C20;-webkit-font-smoothing:antialiased}
+    a{color:inherit;text-decoration:none}
+    .container{max-width:1200px;margin:20px auto;padding:18px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;background:linear-gradient(90deg,var(--accent-1),#FFB27A);border-radius:14px;color:white;box-shadow:var(--shadow)}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:64px;height:64px;border-radius:18px;background:linear-gradient(180deg,var(--accent-2),#FFF3D6);display:flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,0.08)}
+    .brand h1{font-family:'Baloo 2',cursive;margin:0;font-size:20px}
+    .brand p{margin:0;font-size:13px;opacity:.95}
+    img{width:150px;height:100;}
+    .top-controls{display:flex;gap:10px;align-items:center}
+    .btn{padding:10px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:700}
+    .btn-primary{background:var(--accent-3);color:#022}
+    .btn-ghost{background:transparent;border:1px solid rgba(2,6,23,0.06);color:#422C20}
+    .btn-danger{background:#FF6B6B;color:white}
+    main{margin-top:18px}
+    .layout{display:grid;grid-template-columns:360px 1fr;gap:20px}
+    @media(max-width:980px){.layout{grid-template-columns:1fr}}
+    .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:var(--shadow)}
+    .card h2{margin:0 0 10px;font-family:'Baloo 2';font-size:18px}
+    .field{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+    .field label{font-weight:700}
+    .dual-label{display:flex;justify-content:space-between;gap:8px;align-items:center}
+    .dual-label span{font-size:13px}
+    input[type="text"], input[type="number"], textarea, select{padding:10px;border-radius:10px;border:2px solid rgba(2,6,23,0.06);font-size:14px}
+    textarea{min-height:80px;resize:vertical}
+    input[type="file"]{padding:6px}
+    .products-area{display:flex;flex-direction:column;gap:12px}
+    .search-bar{display:flex;gap:10px;align-items:center}
+    .products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-top:10px}
+    .product-card{background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 8px 20px rgba(0,0,0,0.06);display:flex;flex-direction:column}
+    .product-media{height:160px;background:linear-gradient(180deg,#FFF3E6,#FFF7F0);display:flex;align-items:center;justify-content:center}
+    .product-media img{max-width:100%;max-height:100%;object-fit:cover}
+    .product-body{padding:12px;display:flex;flex-direction:column;gap:6px}
+    .p-title{font-weight:800;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .p-meta{color:var(--muted);font-size:13px}
+    .p-price{color:var(--accent-1);font-weight:900}
+    .p-price del{color:#999;font-weight:500;margin-left:6px}
+    .p-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+    .chip{display:inline-block;padding:6px 8px;border-radius:10px;font-weight:700;font-size:13px}
+    .muted{color:var(--muted);font-size:13px}
+    .hr{height:1px;background:rgba(2,6,23,0.04);margin:10px 0;border-radius:2px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      
+      <div class="brand">
+        <img src="logo.png" alt="Logo">
+        <div>
+          <h1>AG Toys Admin</h1>
+          <p>لوحة إدارة المنتجات والعروض</p>
+        </div>
+      </div>
+      <nav class="navbar">
+        <div class="links">
+        <a href="admin.html">متابعة المدجر/ Store lookup   </a>
+        <a href="admin-orders.html">متابعة الطلبات/ order lookup</a>
+       
+        </div>
+        <a href="index.html" class="logout">تسجيل الخروج</a>
+      </nav>
+   
+    </header>
+
+    <main>
+      <div class="layout">
+        <aside class="card" aria-labelledby="formTitle">
+          <h2 id="formTitle">إضافة / تعديل منتج</h2>
+          <form id="productForm">
+            <input type="hidden" id="productId" />
+
+            <div class="field">
+              <label>العنوان (عربي)</label>
+              <input type="text" id="title_ar" required>
+            </div>
+
+            <div class="field">
+              <label>Title (English)</label>
+              <input type="text" id="title_en" required>
+            </div>
+
+            <div class="field">
+              <label>الفئة</label>
+              <select id="category" required>
+                <option value="">اختر / Select</option>
+                <option>العاب / Toys</option>
+                <option>مستلزمات مدارس / School supplies</option>
+                <option>هدايا ومناسبات / Gifts and occasions</option>
+                <option>الزينة والمواسم / Decorations and seasons</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>السعر الأصلي (ج.م)</label>
+              <input type="number" id="price" min="0" step="0.01" required>
+            </div>
+
+            <div class="field">
+              <label>السعر بعد العرض (اختياري)</label>
+              <input type="number" id="offerPrice" min="0" step="0.01">
+            </div>
+
+            <div class="field">
+              <label>الوصف (عربي)</label>
+              <textarea id="desc_ar"></textarea>
+            </div>
+
+            <div class="field">
+              <label>Description (EN)</label>
+              <textarea id="desc_en"></textarea>
+            </div>
+
+            <div class="field">
+              <label>الصورة الرئيسية</label>
+              <input type="file" id="imageFile" accept="image/*">
+            </div>
+
+            <div class="field">
+              <label><input type="checkbox" id="available"> المنتج متوفر حاليا</label>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="submit" class="btn btn-primary" id="saveBtn">حفظ</button>
+              <button type="button" class="btn btn-ghost" id="resetBtn">إعادة تعيين</button>
+            </div>
+          </form>
+          <div class="hr"></div>
+        </aside>
+
+        <section class="products-area">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <h2>المنتجات الحالية</h2>
+              <div style="display:flex;gap:8px;align-items:center">
+                <input type="text" id="searchInput" placeholder="بحث باسم المنتج...">
+                <button class="btn btn-ghost" id="refreshBtn">تحديث</button>
+              </div>
+            </div>
+            <div class="products-grid" id="productsGrid"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDpTgBzuqLAYMLdB5LGtoJnuhBIrGieCfI",
+      authDomain: "agtoys-cbdba.firebaseapp.com",
+      projectId: "agtoys-cbdba",
+      storageBucket: "agtoys-cbdba.firebasestorage.app",
+      messagingSenderId: "615365731596",
+      appId: "1:615365731596:web:ac1ffcbb535b962e935529"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const form = document.getElementById('productForm');
+    const grid = document.getElementById('productsGrid');
+    const searchInput = document.getElementById('searchInput');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    let allProductsCache = [];
+
+    function renderProducts(products) {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      const filtered = products.filter(p => {
+        if (!q) return true;
+        const hay = ((p.title_ar||'') + ' ' + (p.title_en||'') + ' ' + (p.category||'')).toLowerCase();
+        return hay.includes(q);
+      });
+      grid.innerHTML = '';
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="muted" style="padding:18px">لا توجد منتجات مطابقة للبحث.</div>';
+        return;
+      }
+      filtered.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'product-card';
+        const imgSrc = p.image || '';
+        const availability = p.available ? '<span class="chip" style="background:#D3F9D8;color:#065F46">🟢 متوفر</span>' : '<span class="chip" style="background:#FFE3E3;color:#9B2226">🔴 غير متوفر</span>';
+
+        let priceHTML = `<div class="p-price">${p.price} ج.م</div>`;
+        if (p.offerPrice && p.offerPrice > 0) {
+          priceHTML = `<div class="p-price"><del>${p.price}</del> ${p.offerPrice} ج.م</div>`;
+        }
+
+        card.innerHTML = `
+          <div class="product-media">${imgSrc ? `<img src="${imgSrc}" alt="">` : `<div style="font-size:38px">🎁</div>`}</div>
+          <div class="product-body">
+            <div class="p-title">${p.title_ar} <small style="color:var(--muted)">/ ${p.title_en}</small></div>
+            ${availability}
+            <div class="p-meta">${p.desc_ar || ''}</div>
+            ${priceHTML}
+            <div class="p-actions">
+              <button class="btn btn-primary editBtn">تعديل</button>
+              <button class="btn btn-danger deleteBtn">حذف</button>
+              <button class="btn btn-ghost toggleBtn">تبديل الحالة</button>
+              ${p.offerPrice ? `<button class="btn btn-danger removeOfferBtn">حذف العرض</button>` : ''}
+            </div>
+          </div>
+        `;
+
+        card.querySelector('.editBtn').onclick = () => fillFormForEdit(p);
+        card.querySelector('.deleteBtn').onclick = () => deleteProduct(p.id);
+        card.querySelector('.toggleBtn').onclick = () => toggleAvailability(p.id, p.available);
+        if (p.offerPrice) card.querySelector('.removeOfferBtn').onclick = () => removeOffer(p.id);
+        grid.appendChild(card);
+      });
+    }
+
+    async function loadProducts() {
+      grid.innerHTML = '<div class="muted" style="padding:18px">جارٍ التحميل...</div>';
+      const snap = await db.collection('products').orderBy('title_ar','asc').get();
+      allProductsCache = snap.docs.map(doc => ({id: doc.id, ...doc.data()}));
+      renderProducts(allProductsCache);
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('productId').value;
+      const fileInput = document.getElementById('imageFile');
+      const file = fileInput.files[0];
+      const imagePath = file ? `images/products/${file.name}` : null;
+
+      const data = {
+        title_ar: form.title_ar.value.trim(),
+        title_en: form.title_en.value.trim(),
+        category: form.category.value,
+        price: parseFloat(form.price.value) || 0,
+        offerPrice: parseFloat(form.offerPrice.value) || null,
+        desc_ar: form.desc_ar.value.trim(),
+        desc_en: form.desc_en.value.trim(),
+        available: document.getElementById('available').checked
+      };
+      if (imagePath) data.image = imagePath;
+
+      if (id) await db.collection('products').doc(id).update(data);
+      else await db.collection('products').add(data);
+
+      alert('✅ تم حفظ المنتج بنجاح');
+      form.reset();
+      document.getElementById('productId').value = '';
+      loadProducts();
+    });
+
+    function fillFormForEdit(p) {
+      form.title_ar.value = p.title_ar;
+      form.title_en.value = p.title_en;
+      form.category.value = p.category;
+      form.price.value = p.price;
+      form.offerPrice.value = p.offerPrice || '';
+      form.desc_ar.value = p.desc_ar;
+      form.desc_en.value = p.desc_en;
+      document.getElementById('available').checked = !!p.available;
+      document.getElementById('productId').value = p.id;
+      alert('تم تحميل بيانات المنتج للتعديل');
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm('هل أنت متأكد من حذف هذا المنتج؟')) return;
+      await db.collection('products').doc(id).delete();
+      alert('تم حذف المنتج');
+      loadProducts();
+    }
+
+    async function removeOffer(id) {
+      if (!confirm('هل تريد حذف العرض لهذا المنتج؟')) return;
+      await db.collection('products').doc(id).update({offerPrice: firebase.firestore.FieldValue.delete()});
+      alert('✅ تم حذف العرض');
+      loadProducts();
+    }
+
+    async function toggleAvailability(id, current) {
+      await db.collection('products').doc(id).update({available: !current});
+      alert(`تم تغيير حالة التوفر إلى ${!current ? 'متوفر' : 'غير متوفر'}`);
+      loadProducts();
+    }
+
+    resetBtn.onclick = () => { form.reset(); document.getElementById('productId').value = ''; };
+    searchInput.addEventListener('input', () => renderProducts(allProductsCache));
+    refreshBtn.addEventListener('click', loadProducts);
+    loadProducts();
+  </script>
+</body>
+</html>

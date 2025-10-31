@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة تحكم الإدمن | AG Toys</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&family=Baloo+2:wght@700&display=swap" rel="stylesheet">
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root {
+      --bg: #FFF9F2;
+      --card: #ffffff;
+      --muted: #7b5d4b;
+      --accent-1: #FF8C4A;
+      --accent-3: #2DB3A8;
+      --shadow: 0 10px 30px rgba(66,44,32,0.07);
+    }
+
+    body {
+      font-family: 'Cairo', sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: #422C20;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 20px;
+      background: linear-gradient(90deg, var(--accent-1), #FFB27A);
+      color: white;
+      border-radius: 0 0 14px 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 60px; height: 60px; border-radius: 12px; object-fit: cover; }
+    .brand h1 { font-family: 'Baloo 2', cursive; margin: 0; font-size: 24px; }
+    .brand p { margin: 0; font-size: 13px; opacity: 0.9; }
+
+    nav a {
+      color: white; font-weight: 600; text-decoration: none; margin-right: 15px; transition: 0.2s;
+    }
+    nav a:hover { text-decoration: underline; }
+
+    .logout {
+      background: var(--accent-3); color: white !important; padding: 8px 15px;
+      border-radius: 10px; text-decoration: none; font-weight: bold; transition: 0.2s;
+    }
+    .logout:hover { opacity: 0.9; }
+
+    main {
+      max-width: 900px;
+      margin: 30px auto;
+      padding: 20px;
+    }
+
+    #welcome {
+      background: var(--card);
+      box-shadow: var(--shadow);
+      border-radius: 12px;
+      padding: 15px 20px;
+      margin-bottom: 20px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    #addAdminBtn {
+      background: var(--accent-3);
+      color: white;
+      border: none;
+      padding: 12px 25px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.3s;
+      margin-bottom: 25px;
+      box-shadow: var(--shadow);
+    }
+
+    #addAdminBtn:hover { transform: translateY(-2px); opacity: 0.95; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+      text-align: center;
+      transition: 0.3s;
+    }
+
+    .card:hover { transform: translateY(-4px); }
+    .card h3 { font-family: 'Baloo 2', cursive; font-size: 20px; margin: 10px 0 5px; color: #422C20; }
+    .card p { margin: 5px 0; color: var(--muted); font-size: 14px; }
+
+    .btn {
+      border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer;
+      font-weight: bold; margin: 5px; transition: 0.3s; box-shadow: var(--shadow);
+    }
+
+    .btn-edit { background: var(--accent-1); color: white; }
+    .btn-danger { background: #f44336; color: white; }
+    .btn:hover { transform: translateY(-2px); opacity: 0.9; }
+
+    /* نافذة الإضافة */
+    .modal {
+      display: none; position: fixed; z-index: 1000; left: 0; top: 0;
+      width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5);
+      align-items: center; justify-content: center;
+    }
+
+    .modal-content {
+      background: var(--card);
+      padding: 25px;
+      border-radius: 16px;
+      width: 90%;
+      max-width: 420px;
+      text-align: center;
+      box-shadow: var(--shadow);
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+
+    .modal-content input {
+      width: 90%;
+      padding: 10px;
+      margin: 8px 0;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      font-family: 'Cairo';
+    }
+
+    .modal-content button {
+      background: var(--accent-3);
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: 0.3s;
+      box-shadow: var(--shadow);
+      margin-top: 10px;
+    }
+
+    .modal-content button:hover { opacity: 0.9; transform: translateY(-2px); }
+
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <img src="logo.png" alt="Logo">
+      <div>
+        <h1>AG Toys Admin</h1>
+        <p>لوحة إدارة الإدمنز والصلاحيات</p>
+      </div>
+    </div>
+    <nav>
+      <a href="Admin.html">📦 متابعة المتجر</a>
+      <a href="#" class="logout">تسجيل الخروج</a>
+    </nav>
+  </header>
+
+  <main>
+    <p id="welcome"></p>
+    <button id="addAdminBtn">➕ إضافة إدمن جديد</button>
+    <div class="cards" id="adminsContainer"></div>
+  </main>
+
+  <!-- نافذة الإضافة -->
+  <div id="addModal" class="modal">
+    <div class="modal-content">
+      <h2 style="margin-bottom:10px;color:#422C20;">إضافة إدمن جديد</h2>
+      <input type="text" id="adminName" placeholder="اسم الإدمن">
+      <input type="email" id="adminEmail" placeholder="البريد الإلكتروني">
+      <input type="password" id="adminPassword" placeholder="كلمة المرور">
+      <input type="text" id="adminAddress" placeholder="العنوان">
+      <input type="text" id="adminNationalID" placeholder="الرقم القومي">
+      <input type="text" id="adminRole" placeholder="صلاحيات الإدمن (admin/viewer)">
+      <button id="saveAdminBtn">💾 حفظ الإدمن</button>
+    </div>
+  </div>
+
+  <script>
+    // إعداد Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyDpTgBzuqLAYMLdB5LGtoJnuhBIrGieCfI",
+      authDomain: "agtoys-cbdba.firebaseapp.com",
+      projectId: "agtoys-cbdba",
+      storageBucket: "agtoys-cbdba.appspot.com",
+      messagingSenderId: "615365731596",
+      appId: "1:615365731596:web:ac1ffcbb535b962e935529"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const superAdminEmail = "agtoys8@gmail.com";
+
+    // تسجيل الخروج
+    document.querySelector(".logout").onclick = () => auth.signOut().then(() => window.location.href = "login.html");
+
+    // التحقق من المستخدم
+    auth.onAuthStateChanged(user => {
+      if (user) {
+        if (user.email === superAdminEmail) {
+          document.getElementById("welcome").innerText = "مرحباً " + user.email;
+          loadAdmins();
+        } else {
+          document.body.innerHTML = "<h2 style='text-align:center;margin-top:100px;color:red;'>❌ غير مسموح بالدخول</h2>";
+        }
+      } else {
+        window.location.href = "login.html";
+      }
+    });
+
+    // تحميل الإدمنز
+    function loadAdmins() {
+      db.collection("admins").onSnapshot(snapshot => {
+        const container = document.getElementById("adminsContainer");
+        container.innerHTML = "";
+        snapshot.forEach(doc => {
+          const admin = doc.data();
+          const card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML = `
+            <h3>${admin.name}</h3>
+            <p><strong>البريد:</strong> ${admin.email}</p>
+            <p><strong>العنوان:</strong> ${admin.address}</p>
+            <p><strong>الرقم القومي:</strong> ${admin.nationalID}</p>
+            <p><strong>الصلاحية:</strong> ${admin.role}</p>
+            <button class="btn btn-edit" onclick="editAdmin('${doc.id}')">✏️ تعديل</button>
+            <button class="btn btn-danger" onclick="deleteAdmin('${doc.id}')">🗑️ حذف</button>
+          `;
+          container.appendChild(card);
+        });
+      });
+    }
+
+    // المودال
+    const modal = document.getElementById("addModal");
+    document.getElementById("addAdminBtn").onclick = () => modal.style.display = "flex";
+    window.onclick = e => { if (e.target === modal) modal.style.display = "none"; };
+
+    // إضافة إدمن جديد
+    document.getElementById("saveAdminBtn").onclick = async () => {
+      const name = document.getElementById("adminName").value.trim();
+      const email = document.getElementById("adminEmail").value.trim();
+      const password = document.getElementById("adminPassword").value.trim();
+      const address = document.getElementById("adminAddress").value.trim();
+      const nationalID = document.getElementById("adminNationalID").value.trim();
+      const role = document.getElementById("adminRole").value.trim();
+
+      if (!name || !email || !password || !address || !nationalID || !role) {
+        alert("⚠️ من فضلك املأ كل الحقول");
+        return;
+      }
+
+      try {
+        // إنشاء حساب جديد في Auth
+        const cred = await auth.createUserWithEmailAndPassword(email, password);
+
+        // إضافة البيانات في Firestore
+        await db.collection("admins").doc(email).set({
+          name, email, address, nationalID, role,
+          createdAt: new Date().toISOString()
+        });
+
+        alert("✅ تم إضافة الإدمن بنجاح");
+        modal.style.display = "none";
+
+        document.getElementById("adminName").value = "";
+        document.getElementById("adminEmail").value = "";
+        document.getElementById("adminPassword").value = "";
+        document.getElementById("adminAddress").value = "";
+        document.getElementById("adminNationalID").value = "";
+        document.getElementById("adminRole").value = "";
+
+      } catch (error) {
+        console.error(error);
+        alert("❌ حدث خطأ أثناء إضافة الإدمن:\n" + error.message);
+      }
+    };
+
+    // تعديل إدمن
+    function editAdmin(id) {
+      const newRole = prompt("اكتب الصلاحيات الجديدة (admin/viewer):");
+      if (newRole) db.collection("admins").doc(id).update({ role: newRole });
+    }
+
+    // حذف إدمن
+    function deleteAdmin(id) {
+      if (confirm("هل أنت متأكد من حذف هذا الإدمن؟")) {
+        db.collection("admins").doc(id).delete();
+      }
+    }
+  </script>
+</body>
+</html>

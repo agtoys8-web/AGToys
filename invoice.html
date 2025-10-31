@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AG Toys — فاتورة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&family=Baloo+2:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#FFF9F2; --card:#ffffff; --muted:#7b5d4b; --accent-1:#FF8C4A; --accent-3:#2DB3A8; --shadow:0 10px 30px rgba(66,44,32,0.07);
+      font-family:"Cairo",system-ui,-apple-system,"Segoe UI",Roboto,Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:#422C20}
+    .container{max-width:900px;margin:20px auto;padding:18px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;background:linear-gradient(90deg,var(--accent-1),#FFB27A);border-radius:14px;color:white;box-shadow:var(--shadow)}
+    .brand{display:flex;align-items:center;gap:12px}
+    .brand img{width:64px;height:64px;border-radius:12px;object-fit:cover}
+    .btn{padding:8px 12px;border-radius:10px;border:0;cursor:pointer;font-weight:700}
+    .btn-primary{background:var(--accent-3);color:#022}
+    .muted{color:var(--muted);font-size:13px}
+    .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:var(--shadow);margin-top:18px}
+    .items-table{width:100%;border-collapse:collapse;margin-top:12px}
+    .items-table th,.items-table td{padding:8px;border-bottom:1px solid rgba(0,0,0,0.06);text-align:right}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <img src="logo.png" alt="Logo">
+        <div>
+          <h1>AG Toys</h1>
+          <div style="font-size:13px">فاتورة الطلب</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <a href="index.html" class="btn btn-primary">العودة للمتجر</a>
+        <button id="printBtn" class="btn btn-ghost">طباعة</button>
+        <button id="receivedBtn" class="btn btn-primary" style="display:none">تم الاستلام</button>
+      </div>
+    </header>
+
+    <section id="invoiceArea" class="card">
+      <div id="loading">جارٍ تحميل الفاتورة...</div>
+    </section>
+  </div>
+
+<!-- Firebase libs -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+  // ====== ضع هنا firebaseConfig مشروعك ======
+  const firebaseConfig = {
+    apiKey: "AIzaSyDpTgBzuqLAYMLdB5LGtoJnuhBIrGieCfI",
+    authDomain: "agtoys-cbdba.firebaseapp.com",
+    projectId: "agtoys-cbdba",
+    storageBucket: "agtoys-cbdba.appspot.com",
+    messagingSenderId: "615365731596",
+    appId: "1:615365731596:web:ac1ffcbb535b962e935529"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  const invoiceArea = document.getElementById('invoiceArea');
+  const printBtn = document.getElementById('printBtn');
+  const receivedBtn = document.getElementById('receivedBtn');
+  let currentUser = null;
+  let orderId = null;
+  let orderData = null;
+
+  function qsParam(name){
+    const params = new URLSearchParams(window.location.search);
+    return params.get(name);
+  }
+
+  function formatNumber(n){ return Number(n).toLocaleString('en-US', {maximumFractionDigits:2}); }
+  const esc = s => String(s||'');
+
+  // build invoice HTML
+  function renderInvoice(oDoc){
+    const o = oDoc;
+    const created = o.createdAt ? o.createdAt.toDate().toLocaleString() : '—';
+    const user = o.userData || {};
+    const itemsRows = (o.items||[]).map(i=>{
+      return `<tr>
+        <td>${esc(i.title_ar)}</td>
+        <td style="width:80px;text-align:center">${i.qty}</td>
+        <td style="width:120px;text-align:left">${formatNumber(i.price)} ج.م</td>
+        <td style="width:140px;text-align:left">${formatNumber(i.price * i.qty)} ج.م</td>
+      </tr>`;
+    }).join('');
+
+    const html = `
+      <div>
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:center">
+          <div>
+            <h2>فاتورة الطلب</h2>
+            <div class="muted">رقم الطلب: <strong>${esc(orderId)}</strong></div>
+            <div class="muted">التاريخ: <strong>${esc(created)}</strong></div>
+          </div>
+          <div style="text-align:right">
+            <h3>AG Toys</h3>
+            <div class="muted">متجر الألعاب</div>
+          </div>
+        </div>
+
+        <hr style="margin:12px 0">
+
+        <div style="display:flex;justify-content:space-between;gap:12px">
+          <div>
+            <div style="font-weight:800">بيانات العميل</div>
+            <div class="muted">الاسم: ${esc(user.name||user.fullName||'-')}</div>
+            <div class="muted">البريد: ${esc(user.email||o.userEmail||'-')}</div>
+            <div class="muted">الهاتف: ${esc(user.phone||'-')}</div>
+            <div class="muted">العنوان: ${esc(user.address||'-')}</div>
+          </div>
+
+          <div style="text-align:right">
+            <div style="font-weight:800">تفاصيل الطلب</div>
+            <div class="muted">حالة الطلب: <strong id="orderStatus">${esc(o.status||'قيد التنفيذ')}</strong></div>
+            <div class="muted">طريقة التوصيل: ${esc(o.deliveryMethod||'-')}</div>
+          </div>
+        </div>
+
+        <table class="items-table" style="margin-top:16px">
+          <thead>
+            <tr>
+              <th style="text-align:right">المنتج</th>
+              <th style="text-align:center">الكمية</th>
+              <th style="text-align:left">السعر للوحدة</th>
+              <th style="text-align:left">المجموع الجزئي</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemsRows}
+          </tbody>
+        </table>
+
+        <div style="display:flex;justify-content:flex-end;margin-top:12px">
+          <div style="text-align:right">
+            <div class="muted">الإجمالي الكلي</div>
+            <div style="font-weight:900;font-size:18px">${formatNumber(o.total)} ج.م</div>
+          </div>
+        </div>
+      </div>
+    `;
+    invoiceArea.innerHTML = html;
+    // update received button visibility
+    if (o.status === 'تم الإرسال') {
+      // client can press "تم الاستلام" only after admin confirmed 'تم الإرسال'
+      receivedBtn.style.display = 'inline-block';
+    } else {
+      receivedBtn.style.display = 'none';
+    }
+  }
+
+  // load order by id
+  async function loadOrderById(id){
+    invoiceArea.innerHTML = 'جارٍ تحميل الفاتورة...';
+    try {
+      const doc = await db.collection('orders').doc(id).get();
+      if (!doc.exists) {
+        invoiceArea.innerHTML = '<div class="muted">الفاتورة غير موجودة.</div>';
+        return;
+      }
+      orderData = doc.data();
+      orderId = doc.id;
+      renderInvoice(orderData);
+    } catch (err) {
+      console.error('loadOrder err', err);
+      invoiceArea.innerHTML = '<div class="muted">حدث خطأ أثناء جلب الفاتورة.</div>';
+    }
+  }
+
+  // print
+  printBtn.addEventListener('click', ()=> window.print());
+
+  // "تم الاستلام" — only if order.status === 'تم الإرسال'
+  receivedBtn.addEventListener('click', async ()=>{
+    if (!orderId) return;
+    if (!confirm('تأكيد أنك استلمت الطلب؟')) return;
+    try {
+      await db.collection('orders').doc(orderId).update({
+        status: 'تم الاستلام',
+        receivedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      // update UI
+      document.getElementById('orderStatus').textContent = 'تم الاستلام';
+      receivedBtn.style.display = 'none';
+      alert('تم تحديث حالة الطلب إلى "تم الاستلام"');
+    } catch (err) {
+      console.error('received update err', err);
+      alert('حدث خطأ أثناء تحديث الحالة');
+    }
+  });
+
+  // auth check: we allow guests to view invoice only if they are owner (or admin). We'll check uid match
+  auth.onAuthStateChanged(async user=>{
+    currentUser = user;
+    const id = qsParam('id');
+    if (!id) {
+      invoiceArea.innerHTML = '<div class="muted">لم يتم تحديد رقم الفاتورة.</div>';
+      return;
+    }
+    await loadOrderById(id);
+    // access control: if order loaded, ensure current user is owner OR if not logged-in, still show but disable received button
+    const o = orderData || {};
+    if (o.userId) {
+      if (!currentUser) {
+        // don't allow marking received unless logged in and owner
+        receivedBtn.style.display = 'none';
+      } else if (currentUser.uid !== o.userId) {
+        // not owner, hide receive (and optionally hide print? printing ok)
+        receivedBtn.style.display = 'none';
+      } else {
+        // owner: show receive if status is 'تم الإرسال'
+        if (o.status === 'تم الإرسال') receivedBtn.style.display = 'inline-block';
+      }
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AG Toys — سلة المشتريات</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&family=Baloo+2:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#FFF9F2; 
+      --card:#ffffff; 
+      --muted:#7b5d4b; 
+      --accent-1:#FF8C4A; 
+      --accent-2:#FFD66D; 
+      --accent-3:#2DB3A8; 
+      --danger:#FF4A4A;
+      --shadow:0 10px 30px rgba(66,44,32,0.07);
+      font-family:"Cairo",system-ui,-apple-system,"Segoe UI",Roboto,Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:#422C20}
+    .container{max-width:1000px;margin:20px auto;padding:18px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;background:linear-gradient(90deg,var(--accent-1),#FFB27A);border-radius:14px;color:white;box-shadow:var(--shadow)}
+    .brand{display:flex;align-items:center;gap:12px}
+    .brand img{width:64px;height:64px;border-radius:12px;object-fit:cover}
+    .brand h1{font-family:'Baloo 2',cursive;margin:0;font-size:20px}
+    .btn{padding:8px 12px;border-radius:10px;border:0;cursor:pointer;font-weight:700;transition:0.2s}
+    .btn-primary{background:var(--accent-3);color:#fff}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.6);color:white}
+    .btn-danger{background:var(--danger);color:white}
+    .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:var(--shadow);margin-top:18px}
+    .cart-item{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(0,0,0,0.05);padding:12px 0;gap:12px}
+    .muted{color:var(--muted);font-size:13px}
+    .qty-controls{display:flex;gap:8px;align-items:center}
+    .qty-controls button{padding:6px 10px;border-radius:8px;border:1px solid rgba(0,0,0,0.06);cursor:pointer;font-weight:700}
+    .btn-incr, .btn-decr{background:var(--accent-3);color:#fff}
+    .btn-delete{background:var(--danger);color:white;border:none}
+    .small{font-size:13px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <img src="logo.png" alt="Logo">
+        <div>
+          <h1>AG Toys</h1>
+          <div style="font-size:13px">سلة المشتريات — Cart</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center">
+        <a href="index.html" class="btn btn-ghost">العودة للمتجر</a>
+        <button class="btn btn-ghost" id="logoutBtn">تسجيل خروج</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>العربة الحالية</h2>
+      <div id="cartList"></div>
+      <div id="cartEmpty" class="muted">العربة فارغة.</div>
+
+      <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+        <div class="muted">الإجمالي:</div>
+        <div id="cartTotal" style="font-weight:900">0 ج.م</div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px">
+        <button class="btn btn-primary" id="checkoutBtn">إتمام الطلب</button>
+        <button class="btn btn-ghost" id="clearCartBtn" style="color:#422C20;border:1px solid #422C20">تفريغ السلة</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 🔹 تتبع الطلب -->
+  <section id="trackOrderSection" style="display:none; background:#fff; margin:20px auto; max-width:1000px; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.1); padding:20px;">
+    <h3 style="margin-top:0;">📦 تتبع آخر طلب</h3>
+    <p id="orderStatusText" style="font-weight:bold;color:#444;">جاري التحميل...</p>
+    <div id="trackActions" style="margin-top:10px;"></div>
+  </section>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyDpTgBzuqLAYMLdB5LGtoJnuhBIrGieCfI",
+    authDomain: "agtoys-cbdba.firebaseapp.com",
+    projectId: "agtoys-cbdba",
+    storageBucket: "agtoys-cbdba.appspot.com",
+    messagingSenderId: "615365731596",
+    appId: "1:615365731596:web:ac1ffcbb535b962e935529"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  const cartList = document.getElementById('cartList');
+  const cartEmpty = document.getElementById('cartEmpty');
+  const cartTotalEl = document.getElementById('cartTotal');
+  const checkoutBtn = document.getElementById('checkoutBtn');
+  const clearCartBtn = document.getElementById('clearCartBtn');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const trackSection = document.getElementById('trackOrderSection');
+  const orderStatusText = document.getElementById('orderStatusText');
+  const trackActions = document.getElementById('trackActions');
+
+  let currentUser = null;
+  let cart = {};
+
+  function esc(s){return String(s||'');}
+  function formatNumber(n){return Number(n).toLocaleString('en-US',{maximumFractionDigits:2});}
+  function genId(){return 'id_'+Math.random().toString(36).slice(2,9);}
+
+  async function loadCartForUser(uid){
+    cart = {};
+    const doc = await db.collection('carts').doc(uid).get();
+    if (doc.exists) {
+      const data = doc.data();
+      const items = data.items || [];
+      for (const it of items) {
+        let product = it;
+        cart[it.productId || genId()] = {product, qty: it.qty || 1};
+      }
+    }
+    renderCart();
+  }
+
+  function renderCart(){
+    cartList.innerHTML='';
+    const keys = Object.keys(cart);
+    if(keys.length===0){
+      cartEmpty.style.display='block';
+      cartTotalEl.textContent='0 ج.م';
+      return;
+    }
+    cartEmpty.style.display='none';
+    let total=0;
+    keys.forEach(pid=>{
+      const it = cart[pid];
+      const p = it.product;
+      const subtotal = p.price * it.qty;
+      total += subtotal;
+
+      const row = document.createElement('div');
+      row.className='cart-item';
+      row.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="font-weight:800">${esc(p.title_ar||'منتج')}</div>
+          <div class="small muted">${esc(p.title_en||'')}</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+          <div class="small">سعر الوحدة</div>
+          <div style="font-weight:800">${formatNumber(p.price)} ج.م</div>
+
+          <div class="qty-controls">
+            <button class="btn-decr" data-pid="${pid}">-</button>
+            <div style="padding:6px 10px;border-radius:8px;border:1px solid rgba(0,0,0,0.06)">${it.qty}</div>
+            <button class="btn-incr" data-pid="${pid}">+</button>
+            <button class="btn-delete" data-pid="${pid}">حذف</button>
+          </div>
+
+          <div style="font-weight:900">${formatNumber(subtotal)} ج.م</div>
+        </div>
+      `;
+      cartList.appendChild(row);
+    });
+    cartTotalEl.textContent = `${formatNumber(total)} ج.م`;
+
+    document.querySelectorAll('.btn-incr').forEach(btn=>btn.onclick=()=>changeQty(btn.dataset.pid,1));
+    document.querySelectorAll('.btn-decr').forEach(btn=>btn.onclick=()=>changeQty(btn.dataset.pid,-1));
+    document.querySelectorAll('.btn-delete').forEach(btn=>btn.onclick=()=>removeFromCart(btn.dataset.pid));
+  }
+
+  async function persistCartToFirestore(){
+    if(!currentUser)return;
+    const items = Object.keys(cart).map(pid=>{
+      const it=cart[pid];
+      return {...it.product, productId:pid, qty:it.qty};
+    });
+    await db.collection('carts').doc(currentUser.uid).set({items});
+  }
+
+  async function changeQty(pid,delta){
+    if(!cart[pid])return;
+    cart[pid].qty=Math.max(1,cart[pid].qty+delta);
+    await persistCartToFirestore();
+    renderCart();
+  }
+
+  async function removeFromCart(pid){
+    if(!confirm('هل تريد حذف هذا المنتج؟'))return;
+    delete cart[pid];
+    await persistCartToFirestore();
+    renderCart();
+  }
+
+  clearCartBtn.onclick=async()=>{
+    if(!confirm('هل تريد تفريغ السلة؟'))return;
+    await db.collection('carts').doc(currentUser.uid).set({items:[]});
+    cart={};renderCart();
+  };
+
+  checkoutBtn.onclick=async()=>{
+    if(!currentUser){alert('يجب تسجيل الدخول');return;}
+    if(Object.keys(cart).length===0){alert('السلة فارغة');return;}
+    const udoc = await db.collection('users').doc(currentUser.uid).get();
+    const userData = udoc.exists ? udoc.data() : {email:currentUser.email};
+    const items = Object.keys(cart).map(pid=>cart[pid]);
+    const total = items.reduce((s,it)=>s+(it.product.price*it.qty),0);
+    const order = {
+      userId: currentUser.uid,
+      userEmail: currentUser.email,
+      userData,
+      items: items.map(i=>({title_ar:i.product.title_ar,price:i.product.price,qty:i.qty})),
+      total,
+      status:'قيد التنفيذ',
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    };
+    const ref = await db.collection('orders').add(order);
+    await db.collection('carts').doc(currentUser.uid).set({items:[]});
+    cart={};renderCart();
+    window.location.href=`invoice.html?id=${ref.id}`;
+  };
+
+  logoutBtn.onclick=()=>auth.signOut();
+
+  // ✅ المراقبة الشاملة
+  auth.onAuthStateChanged(async user=>{
+    currentUser=user;
+    if(!user){
+      alert('يجب تسجيل الدخول أولاً');
+      window.location.href='index.html';
+      return;
+    }
+
+    await loadCartForUser(user.uid);
+    await loadLastOrder(user.email);
+  });
+
+  // ✅ تحميل آخر طلب
+  async function loadLastOrder(email){
+    const snap = await db.collection("orders")
+      .where("userEmail","==",email)
+      .orderBy("createdAt","desc")
+      .limit(1)
+      .get();
+
+    if(snap.empty) return;
+    const doc = snap.docs[0];
+    const order = doc.data();
+    const id = doc.id;
+    trackSection.style.display='block';
+    orderStatusText.innerText = `🔹 حالة الطلب الحالية: ${order.status}`;
+
+    if(order.status==="قيد التنفيذ"){
+      trackActions.innerHTML = `<p style="color:#777;">⏳ طلبك قيد التنفيذ، سيتم إشعارك عند الإرسال.</p>`;
+    }else if(order.status==="تم الإرسال"){
+      trackActions.innerHTML = `
+        <p style="color:#007b00;font-weight:600;">🚚 تم إرسال الطلب إليك، يرجى تأكيد الاستلام عند الوصول.</p>
+        <button id="confirmReceivedBtn" style="background:#2DB3A8;color:#fff;border:none;padding:10px 15px;border-radius:8px;cursor:pointer;font-weight:600;">✅ تم الاستلام</button>
+      `;
+      document.getElementById("confirmReceivedBtn").onclick=async()=>{
+        if(confirm("هل تأكدت من استلام الطلب؟")){
+          await db.collection("orders").doc(id).update({status:"تم الاستلام"});
+          orderStatusText.innerText="✅ حالة الطلب الحالية: تم الاستلام";
+          trackActions.innerHTML=`
+            <p style="color:#2DB3A8;font-weight:bold;">🎉 شكرًا لتأكيدك! نتمنى أن يعجبك المنتج ❤️</p>
+            <a href="invoice.html?id=${id}" style="text-decoration:none;">
+              <button style="background:#FF8C4A;color:white;border:none;padding:10px 15px;border-radius:8px;cursor:pointer;font-weight:600;">🧾 عرض الفاتورة</button>
+            </a>`;
+        }
+      };
+    }else if(order.status==="تم الاستلام"){
+      trackActions.innerHTML=`
+        <p style="color:#2DB3A8;font-weight:bold;">✅ تم استلام الطلب بنجاح. شكرًا لتعاملك معنا!</p>
+        <a href="invoice.html?id=${id}" style="text-decoration:none;">
+          <button style="background:#FF8C4A;color:white;border:none;padding:10px 15px;border-radius:8px;cursor:pointer;font-weight:600;">🧾 عرض الفاتورة</button>
+        </a>`;
+    }
+  }
+</script>
+</body>
+</html>
